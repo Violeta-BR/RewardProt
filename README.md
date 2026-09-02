@@ -54,8 +54,6 @@ stage2_rl/         reward-weighted RL: training loop, reward, generation, metric
 stage3_selection/  pool selection, sequence characterisation, liability gate
 analysis/          disorder, solubility and biological evaluation of a finished pool
 examples/          an example target profile
-
-src -> stage2_rl   compatibility symlink for existing experiment drivers
 ```
 
 ## Running it
