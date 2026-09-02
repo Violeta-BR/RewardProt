@@ -96,7 +96,7 @@ parallel_generate() {
   local final_fasta="$1"; shift
   local args=("$@")
   if (( NUM_GPUS <= 1 )); then
-    python "${repo_dir}/stage2_rl/seq_gen.py" "${args[@]}" --suffix ""
+    python "${repo_dir}/seq_gen.py" "${args[@]}" --suffix ""
     return
   fi
   local per_gpu=$(( (num_rounds + NUM_GPUS - 1) / NUM_GPUS )) pids=() sfx=()
@@ -105,7 +105,7 @@ parallel_generate() {
     (( num_rounds - offset <= 0 )) && break
     local n=$(( num_rounds - offset < per_gpu ? num_rounds - offset : per_gpu ))
     sfx+=("_gpu${g}")
-    CUDA_VISIBLE_DEVICES=$g python "${repo_dir}/stage2_rl/seq_gen.py" "${args[@]}" \
+    CUDA_VISIBLE_DEVICES=$g python "${repo_dir}/seq_gen.py" "${args[@]}" \
       --suffix "_gpu${g}" --gpu_id 0 --round_offset "$offset" --max_rounds "$n" &
     pids+=($!)
   done
@@ -149,7 +149,7 @@ for (( i=1; i<=max_iterations; i++ )); do
 
   # Score the batch and record per-iteration metrics. CPU only; runs alongside
   # nothing else, so it never competes with the trainer for the GPU.
-  CUDA_VISIBLE_DEVICES="" python "${repo_dir}/stage2_rl/log_metrics.py" \
+  CUDA_VISIBLE_DEVICES="" python "${repo_dir}/log_metrics.py" \
     --fasta_file "$fasta" --iteration "$i" --run_id "$run_id" \
     --experiment_root "$experiment_root" --model_dir "$model_dir" \
     --target_freq_path "$target_freq_path" --perplexity_source reference \
@@ -176,7 +176,7 @@ for (( i=1; i<=max_iterations; i++ )); do
     length_args=(--disable_length_filter)
   fi
 
-  python "${repo_dir}/stage2_rl/train.py" \
+  python "${repo_dir}/train.py" \
     --iteration_num "$i" --label "$label" --model_dir "$model_dir" \
     --run_id "$run_id" --experiment_root "$experiment_root" --seed "$seed" \
     --target_freq_path "$target_freq_path" \
@@ -214,7 +214,7 @@ for (( i=1; i<=max_iterations; i++ )); do
   model_dir="${experiment_root}/${run_id}/checkpoints/iteration_${i}"
 done
 
-python "${repo_dir}/stage2_rl/plot_metrics.py" \
+python "${repo_dir}/plot_metrics.py" \
   --run_id "$run_id" --experiment_root "$experiment_root" \
   --target_freq_path "$target_freq_path" || true
 
