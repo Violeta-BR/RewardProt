@@ -1,0 +1,38 @@
+# ---------------------------------------------------------------------------
+# Confidential: composition targets are partner data under the consortium
+# agreement. Never commit a real target, and never commit a value derived from
+# one. The example in examples/ is a dummy and is the only one tracked.
+# ---------------------------------------------------------------------------
+target_frequencies*.json
+!examples/target_frequencies.example.json
+
+# Everything site-specific or confidential lives here (symlink, outside git).
+local
+local/
+
+# Model weights and run outputs
+checkpoints/
+output_iteration*/
+outputs/
+experiments/
+*.pt
+*.bin
+*.safetensors
+
+# Generated sequences and run artefacts
+*.fasta
+!examples/*.fasta
+fasta/
+metrics/
+pools/
+logs/
+*.out
+*.err
+
+# Editor / interpreter noise
+__pycache__/
+*.py[cod]
+*.bak
+*.bak_*
+.ipynb_checkpoints/
+.DS_Store

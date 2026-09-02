@@ -1,0 +1,12 @@
+# Core. Pin to what you validated; these are the versions this work used.
+torch>=2.0
+transformers>=4.36
+datasets>=2.14
+numpy>=1.24
+scipy>=1.10
+matplotlib>=3.7
+
+# Optional, per component:
+#   MMseqs2 (diversity filtering)  - conda install -c bioconda mmseqs2
+#   ESM-2 / ESMFold (naturalness, structure) - fair-esm
+#   NetSolP, protein-sol, IUPred3  - distributed separately, see analysis/README
