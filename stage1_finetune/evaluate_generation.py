@@ -23,7 +23,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 # Import reward_utils for composition score
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "stage2_rl", "src"))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "stage2_rl"))
 import reward_utils
 
 

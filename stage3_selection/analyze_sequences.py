@@ -219,7 +219,7 @@ def load_reward_utils(target_freq_path: str, reward_utils_dir: Optional[str] = N
 		candidates.append(Path(reward_utils_dir).resolve())
 	if target_freq_path:
 		candidates.append(Path(target_freq_path).resolve().parent)
-	candidates.append((Path(__file__).resolve().parent.parent.parent / "stage2_rl" / "src"))
+	candidates.append((Path(__file__).resolve().parent.parent / "stage2_rl"))
 	for d in candidates:
 		if (d / "reward_utils.py").is_file() and str(d) not in sys.path:
 			sys.path.insert(0, str(d))

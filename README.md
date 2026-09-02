@@ -54,6 +54,8 @@ stage2_rl/         reward-weighted RL: training loop, reward, generation, metric
 stage3_selection/  pool selection, sequence characterisation, liability gate
 analysis/          disorder, solubility and biological evaluation of a finished pool
 examples/          an example target profile
+
+src -> stage2_rl   compatibility symlink for existing experiment drivers
 ```
 
 ## Running it
@@ -86,8 +88,8 @@ then apply accept/reject bounds. The gate exits non-zero if any sequence fails, 
 sit in a pipeline.
 
 ```bash
-python stage3_selection/src/select_pool.py --n-target 50 --out-dir ./pools
-python stage3_selection/src/sequence_liability_gate.py \
+python stage3_selection/select_pool.py --n-target 50 --out-dir ./pools
+python stage3_selection/sequence_liability_gate.py \
     --pool ./pools/best_pool.fasta --trust ./pools/trust --out ./pools/liability.csv
 ```
 
