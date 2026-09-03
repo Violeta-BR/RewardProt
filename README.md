@@ -51,8 +51,9 @@ r(s) = w_c · Comp(s) + w_l · Len(s) + w_d · Dig(s)
 ```
 stage1_finetune/   domain-adaptive fine-tuning
 stage2_rl/         reward-weighted RL: training loop, reward, generation, metrics
-stage3_selection/  pool selection, sequence characterisation, liability gate
+stage3_selection/  pool selection, characterisation panel, liability gate
 analysis/          disorder, solubility and biological evaluation of a finished pool
+tools/             operational utilities (checkpoint pruning)
 examples/          an example target profile
 ```
 
@@ -86,10 +87,26 @@ then apply accept/reject bounds. The gate exits non-zero if any sequence fails, 
 sit in a pipeline.
 
 ```bash
+# rank and diversify the accumulated candidates into a pool
 python stage3_selection/select_pool.py --n-target 50 --out-dir ./pools
+
+# characterise the pool (disorder, solubility, naturalness), then gate on it
+python stage3_selection/trust_stack.py  --pool ./pools/best_pool.fasta --out-dir ./pools/trust
 python stage3_selection/sequence_liability_gate.py \
     --pool ./pools/best_pool.fasta --trust ./pools/trust --out ./pools/liability.csv
 ```
+
+`fetch_feed_proteins.py` rebuilds the reference set the gate's bounds are calibrated
+against. `tools/prune_checkpoints.py` reclaims disk from finished runs; it is dry-run
+by default and refuses to touch a run whose canonical-residue rate looks wrong.
+
+### A note on the Stage-2 driver
+
+`stage2_rl/run_rl.sh` is a readable reference implementation of the loop — roughly
+220 lines. The campaigns this was built for used considerably larger drivers (700–900
+lines) adding diversity-boost pulses, dynamic temperature and identity schedules,
+per-stage timing metrics and finer resume handling. Those are configuration and
+scheduling around the same four calls; the reference driver is the honest core.
 
 The composition target is a JSON file of the twenty canonical residue frequencies summing
 to 1.0; see `examples/target_frequencies.example.json`.
