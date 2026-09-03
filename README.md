@@ -63,6 +63,10 @@ examples/          an example target profile
 pip install -r requirements.txt
 ```
 
+Four external tools (MMseqs2, IUPred3, NetSolP-1.0, protein-sol) are used by the
+characterisation stage. None is bundled, all are optional, and each is located at
+runtime — see [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md).
+
 **Stage 1 — fine-tune.** Needs a training FASTA of natural proteins already close to
 the target composition.
 

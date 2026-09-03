@@ -6,7 +6,9 @@ numpy>=1.24
 scipy>=1.10
 matplotlib>=3.7
 
-# Optional, per component:
-#   MMseqs2 (diversity filtering)  - conda install -c bioconda mmseqs2
-#   ESM-2 / ESMFold (naturalness, structure) - fair-esm
-#   NetSolP, protein-sol, IUPred3  - distributed separately, see analysis/README
+# Optional, only for the characterisation stage:
+# fair-esm      # ESM-2 embeddings and ESMFold pLDDT
+# biopython     # FASTA handling in some analysis scripts
+#
+# Four external tools (MMseqs2, IUPred3, NetSolP-1.0, protein-sol) are NOT bundled
+# and are located at runtime. See docs/DEPENDENCIES.md for licences and setup.
