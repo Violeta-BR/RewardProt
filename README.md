@@ -100,13 +100,26 @@ python stage3_selection/sequence_liability_gate.py \
 against. `tools/prune_checkpoints.py` reclaims disk from finished runs; it is dry-run
 by default and refuses to touch a run whose canonical-residue rate looks wrong.
 
-### A note on the Stage-2 driver
+### Two Stage-2 drivers
 
-`stage2_rl/run_rl.sh` is a readable reference implementation of the loop — roughly
-220 lines. The campaigns this was built for used considerably larger drivers (700–900
-lines) adding diversity-boost pulses, dynamic temperature and identity schedules,
-per-stage timing metrics and finer resume handling. Those are configuration and
-scheduling around the same four calls; the reference driver is the honest core.
+`stage2_rl/run_rl.sh` is the readable core of the loop, about 220 lines. Start here.
+
+`examples/production_driver.sh` is what a real campaign looked like — the same four
+calls with a SLURM array sweep over reward arms and seeds, ramped reward weights,
+scheduled decoding temperature, a tightening identity filter, periodic diversity
+pulses, a collapse guard and per-stage timing. Roughly 700 lines, most of it
+scheduling.
+
+```bash
+MODEL_DIR=./stage1_out/checkpoints/final \
+TARGET_FREQ=your_target.json \
+sbatch examples/production_driver.sh          # or run it directly for arm 0, seed 0
+```
+
+Its header records three things worth knowing before you tune anything: the
+anti-collapse settings are mandatory rather than optional, the digestibility reward
+has to be split deliberately between evenness and longest-gap, and the length band
+is the cheapest real diversity lever.
 
 The composition target is a JSON file of the twenty canonical residue frequencies summing
 to 1.0; see `examples/target_frequencies.example.json`.
