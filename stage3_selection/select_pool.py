@@ -49,7 +49,7 @@ if _SRC not in sys.path:
 from analyze_sequences import cleavage_metrics, CANONICAL_AA, load_reward_utils  # type: ignore
 
 # Canonical composition config. The DPO runs stored composition_score computed
-# with each run's own comp_alpha (40–300 across sweep_core/sweep_extreme; 160 for
+# with each run's own comp_alpha (which varied widely across campaigns; 160 for
 # every other campaign), so a --comp-min applied to the stored value is not one
 # consistent bar. When --rescore-comp is set, every candidate is re-scored with
 # THIS single config before filtering and ranking, so --comp-min means one thing.
@@ -87,58 +87,19 @@ def make_comp_rescorer(target_freq_path, reward_utils_dir, params):
 # EVERY selection script, so a pool built earlier no longer reproduces. If you need to
 # reproduce a past selection, truncate this list to the groups that existed at the time
 # and record which those were alongside the pool.
-SCAN_GROUPS = [
-    "sweep_seeds", "sweep_seeds_v2", "collab_seeds", "diverse_seeds",
-    "short_seeds", "length_seeds", "stage2", "collab_best_ckpt",
-    "digestibility_seeds", "digestibility2_seeds", "digestibility3_seeds", "digestibility4_seeds",
-    "diverse_novel_seeds",
-    # Added 2026-07-23. sweep_core (45 runs) and sweep_extreme (8) were never scanned,
-    # despite sweep_core having the highest digestibility pass rate of any campaign
-    # (76.9% at max_gap<=15 in a matched 350-450 aa band, vs 56-67% for the
-    # digestibility campaigns). Being a hyperparameter grid, its runs explore genuinely
-    # different generation regimes, so it is a useful diversity source. Low-quality
-    # arms are removed anyway by the comp-min and max-gap filters.
-    "sweep_core", "sweep_extreme",
-    # dig5 dose x targeting sweep
-    "dig5_evenness",
-    # dig6/dig7 dose+gate sweeps (mostly mode-collapsed before reaching comp 0.80, so
-    # they contribute little at the 0.80 bar, but scanned for completeness).
-    "dig6_grid", "dig7_gated",
-    # dig8 anti-collapse sweep (2026-07-24). The temperature-1.0 arms (t1, t4) broke the
-    # mode collapse that capped every earlier digestibility campaign, and are the first
-    # runs to generate sequences at comp>=0.80 AND cv<=0.78 in quantity (~1,500 vs ~5 in
-    # all prior data). This is the key new candidate source for digestibility.
-    "dig8_anticollapse",
-    # dig9 (max-digestibility) and dig10 (short-targeted), 2026-07-31. Most runs
-    # crashed on quota errors mid-training, but their generated sequences are
-    # preserved: dig9 ~12k candidates at comp>=0.80 (350-400), dig10 ~2.4k at
-    # comp>=0.80 in the SHORT band (80-349) — the first real supply of short
-    # high-composition sequences.
-    "dig9_maxdig", "dig10_short",
-    # dig11 (max-gap experiment, 2026-08-04): arm g3 supplies short + tightly-
-    # cleavable sequences (mean max_gap 10.9, 78% below gap 12) the earlier
-    # campaigns lacked. All arms scanned; the gap filter favours g3.
-    "dig11_gap",
-    "dig12_diverse",  # diversity campaign (2026-08-04): g3 recipe x 3 length bands
-    "dig13_evenness",  # push cv lower via higher dose (2026-08-07)
-    "fleet_diverse",   # 100-run diversity fleet: g3 x 5 length bands x 20 seeds (2026-08-07)
-    # Added 2026-08-24. Five campaigns run since the v5 pool was built and never scanned.
-    # dig17_ctx matters most: its populations reach trypsin context quality ~0.30 against
-    # 0.18-0.20 for every earlier campaign, and 96 % of its comp>=0.80 output clears the
-    # 0.27 context bar, so it is the only real supply for a context-filtered pool. Its
-    # diversity is narrow by construction (all 20 runs share one warm-start checkpoint),
-    # so it is scanned alongside the older groups rather than on its own.
-    # NOTE dig18_wscale holds two campaigns (dead job 44845475 and dig18b 44881033).
-    # Pool selection filters on sequence quality regardless of provenance, so both are
-    # scanned here, but any per-run ANALYSIS of that directory must filter by job id.
-    "dig14_winphase", "dig15_rebal", "dig16_warm", "dig17_ctx", "dig18_wscale",
-    # dig19 diversity fleet (2026-08-26). Submitted twice as a scheduling race - 45050885 at
-    # a 48 h limit into dig19_fleet, 45055xxx at 24 h into dig19b_fleet - because a 27-task
-    # array reserving 48 h each backfills poorly. They are the SAME experiment, so at most one
-    # of these directories should ever hold data; both are listed so selection works whichever
-    # won. Deliberately separate roots, unlike dig18_wscale.
-    "dig19_fleet", "dig19b_fleet",
-]
+# The candidate reservoir: which run groups under the experiment root to scan for
+# candidate sequences. Each entry is a subdirectory name.
+#
+# Override with --scan-groups (comma-separated) or by pointing SCAN_GROUPS_FILE at a
+# file with one group name per line. Adding a group changes the output of every
+# selection, so if you need to reproduce an earlier pool, record the list that was
+# in force when it was built.
+_groups_file = os.environ.get("SCAN_GROUPS_FILE")
+if _groups_file and os.path.isfile(_groups_file):
+    SCAN_GROUPS = [ln.strip() for ln in open(_groups_file)
+                   if ln.strip() and not ln.startswith("#")]
+else:
+    SCAN_GROUPS = ["campaign_a", "campaign_b"]
 
 EXP_ROOTS = {
     # Map a short campaign name to the experiment root holding its runs.
@@ -793,6 +754,8 @@ def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(
         description="Select a diverse, digestibility-filtered pool of protein sequences."
     )
+    p.add_argument("--scan-groups", default=None,
+                   help="Comma-separated run-group names to scan (overrides SCAN_GROUPS)")
     p.add_argument("--variants",       default="default",
                    help="Comma-separated campaign names, each a key of EXP_ROOTS")
     p.add_argument("--out-dir",        default="./pools")
@@ -883,6 +846,8 @@ if __name__ == "__main__":
         rescorer = make_comp_rescorer(
             args.target_freq_path, args.reward_utils_dir, params)
 
+    if args.scan_groups:
+        SCAN_GROUPS[:] = [g.strip() for g in args.scan_groups.split(",") if g.strip()]
     for variant in [v.strip() for v in args.variants.split(",")]:
         if variant not in EXP_ROOTS:
             print(f"Unknown variant '{variant}' — skipping")
