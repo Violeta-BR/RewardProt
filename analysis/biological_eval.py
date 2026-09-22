@@ -68,7 +68,7 @@ def _maybe_generate_base_arm(
         print("[INFO] Generating base ProtGPT2 FASTA for biological evaluation.")
         cmd = [
             args.python_bin,
-            os.path.join(args.repo_dir, "src", "seq_gen.py"),
+            os.path.join(args.repo_dir, "seq_gen.py"),
             "--iteration_num",
             "0",
             "--label",
@@ -102,7 +102,7 @@ def _maybe_generate_base_arm(
         print("[INFO] Logging base ProtGPT2 metrics for biological evaluation.")
         cmd = [
             args.python_bin,
-            os.path.join(args.repo_dir, "src", "log_metrics.py"),
+            os.path.join(args.repo_dir, "log_metrics.py"),
             "--fasta_file",
             fasta_path,
             "--iteration",

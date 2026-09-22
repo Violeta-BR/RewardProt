@@ -41,7 +41,7 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 
 # ---------------------------------------------------------------------------
-# Import digestibility helpers from co-located src/
+# Import digestibility helpers from this co-located module
 # ---------------------------------------------------------------------------
 _SRC = os.path.dirname(os.path.abspath(__file__))
 if _SRC not in sys.path:

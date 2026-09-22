@@ -45,7 +45,7 @@ echo "GPU info:"; nvidia-smi -L || true; nvidia-smi --query-gpu=name,memory.tota
 CHECKPOINT_FINAL="$OUTDIR/$RUN_ID/checkpoints/final"
 if [ ! -d "$CHECKPOINT_FINAL" ]; then
   echo "[TRAIN] No final checkpoint found at $CHECKPOINT_FINAL -> starting training"
-  python "$(dirname "${BASH_SOURCE[0]}")/src/train_protgpt2.py" \
+  python "$(dirname "${BASH_SOURCE[0]}")/train_protgpt2.py" \
     --fasta_path "$FASTA" \
     --output_dir "$OUTDIR" \
     --model_name "$MODEL" \
@@ -70,7 +70,7 @@ ANALYSIS_DIR="$OUTDIR/$RUN_ID/analysis"
 mkdir -p "$ANALYSIS_DIR"
 echo "[ANALYSIS] Evaluating run_id=$RUN_ID (dir=$OUTDIR/$RUN_ID)"
 
-python -u src/evaluate_generation.py \
+python -u "$(dirname "${BASH_SOURCE[0]}")/evaluate_generation.py" \
   --run_dir "$OUTDIR/$RUN_ID" \
   --baseline_model_path "$MODEL" \
   --ref_fasta "$FASTA" \

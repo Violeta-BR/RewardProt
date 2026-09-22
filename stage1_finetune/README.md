@@ -4,14 +4,14 @@ Fine-tune and evaluate a protein language model entirely offline on HPC clusters
 This is the first stage of the RewardProt pipeline; see the top-level README for how
 it feeds Stage 2. Two self-contained scripts:
 
-- `src/train_protgpt2.py` – handles dataset loading, optional sequence filtering, curriculum tokens, automatic batch-size tuning, and Hugging Face Trainer bookkeeping.
-- `src/evaluate_generation.py` – benchmarks any checkpoint via perplexity, compositional statistics, amino-acid distributions, and fresh sequence generation (optionally comparing against a baseline model).
+- `train_protgpt2.py` – handles dataset loading, optional sequence filtering, curriculum tokens, automatic batch-size tuning, and Hugging Face Trainer bookkeeping.
+- `evaluate_generation.py` – benchmarks any checkpoint via perplexity, compositional statistics, amino-acid distributions, and fresh sequence generation (optionally comparing against a baseline model).
 
 The default workflow is orchestrated by `run_finetune.sh`, a SLURM-ready job that runs training first and then the full evaluation suite on the resulting checkpoint.
 
 ## Layout
 
-- `src/` – training (`train_protgpt2.py`) and evaluation (`evaluate_generation.py`) entry points.
+- `train_protgpt2.py` / `evaluate_generation.py` – training and evaluation entry points, run directly from this directory.
 - `run_finetune.sh` – SLURM batch script with configurable paths and hyperparameters.
 - `data/` – placeholder for FASTA training corpora (not tracked).
 - `outputs/` – default root for run artifacts (`<run_id>/checkpoints, metrics, plots, analysis`).
@@ -30,12 +30,12 @@ conda activate ProtRLenv
 pip install transformers datasets matplotlib numpy
 ```
 
-## Training (`src/train_protgpt2.py`)
+## Training (`train_protgpt2.py`)
 
 Basic invocation:
 
 ```bash
-python src/train_protgpt2.py \
+python train_protgpt2.py \
 	--fasta_path data/your_dataset.fasta \
 	--output_dir outputs \
 	--model_name /path/to/protGPT2_model \
@@ -65,12 +65,12 @@ Artifacts per run are written under `outputs/<run_id>/`:
 - **Bookkeeping:** Every run writes `config.json`, `summary.json`, per-epoch `loss_history.json`, and a `plots/loss_curves.png`. All checkpoints land under `checkpoints/` with `save_total_limit=3` to keep storage bounded, plus a guaranteed `checkpoints/final` after `trainer.save_model` runs.
 - **Early stopping & best model:** Evaluation happens at least once per epoch. If validation loss fails to improve by `early_stopping_min_delta` for `early_stopping_patience` epochs, training halts and `load_best_model_at_end=True` restores the best checkpoint before the final save. This checkpoint is later auto-discovered by the evaluator via `metrics/summary.json`.
 
-## Evaluation & Generation (`src/evaluate_generation.py`)
+## Evaluation & Generation (`evaluate_generation.py`)
 
 This script can ingest either a full run directory (automatically picks the best or `checkpoints/final`) or an explicit `--model_path`.
 
 ```bash
-python src/evaluate_generation.py \
+python evaluate_generation.py \
 	--run_dir outputs/job_12345678 \
 	--baseline_model_path /path/to/protGPT2_model \
 	--ref_fasta data/your_dataset.fasta \
@@ -106,7 +106,7 @@ Useful flags:
 	 - `MODEL` – path to the cached ProtGPT2 weights.
 	 - `RUN_ID` – defaults to `job_<SLURM_JOB_ID>`.
 4. Runs training unless `outputs/<run_id>/checkpoints/final` already exists (handy for reruns).
-5. Launches `src/evaluate_generation.py` to populate `outputs/<run_id>/analysis` with metrics, plots, and generated sequences.
+5. Launches `evaluate_generation.py` to populate `outputs/<run_id>/analysis` with metrics, plots, and generated sequences.
 
 Submit with:
 
@@ -125,7 +125,7 @@ FASTA=/path/to/new.fasta OUTDIR=/scratch/outputs MODEL=/models/protGPT2 sbatch r
 - **Offline caching:** make sure both tokenizer and model reside locally; otherwise `transformers` will raise an error when `HF_HUB_OFFLINE=1`.
 - **GPU memory:** reduce `--block_size`, disable `--auto_tune_batch`, or lower `--batch_size`/`--grad_accum` if you see OOMs.
 - **Sequence hygiene:** the training script already strips whitespace and requires sequences ≥20 aa. Use `--min_len/--max_len` for additional constraints.
-- **Reproducing generations:** seed control currently follows NumPy’s RNG inside the evaluator; for deterministic runs set `PYTHONHASHSEED` and `TRANSFORMERS_SEED` if needed.
+- **Reproducing generations:** seed control currently follows NumPy's RNG inside the evaluator; for deterministic runs set `PYTHONHASHSEED` and `TRANSFORMERS_SEED` if needed.
 - **Monitoring:** SLURM logs live under `logs/<job_id>.out|err` as configured in the batch script.
 
 Happy finetuning!

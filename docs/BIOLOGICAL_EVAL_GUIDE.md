@@ -1,109 +1,77 @@
-# Biological Evaluation Tools Status
+# Biological evaluation
 
-## Current Status
+`analysis/biological_eval.py` characterises a finished Stage-2 run: it samples sequences
+across a run's checkpoints, then scores disorder, structure confidence, digestibility
+(protease cleavage simulation) and pairwise diversity, and writes CSV/JSON summaries plus
+plots. It complements `stage3_selection/analyze_sequences.py` (composition and cleavage on a
+selected pool) by looking across the training trajectory rather than at one final pool.
 
-### ESMFold (Structure Confidence)
-- **Status**: Available in ProtRLenv (PyTorch + transformers)
-- **Function**: Predicts mean pLDDT, pTM, and PAE for structure confidence
-- **Note**: First run downloads the model (~2.5 GB); subsequent runs reuse cache
-- **Current Setting**: Defaults to `--structure_backend none` for safety (can hang on first download). Enable with `--structure_backend esmfold` if you have GPU memory.
+## What each metric needs
 
-### IUPred3 (Disorder Prediction)
-- **Status**: Available via local wrapper at `src/iupred3.py` (uses copied IUPred3 source tree)
-- **Function**: Predict intrinsically disordered regions (long-disorder mode)
-- **Current Setting**: Enabled through `--iupred3_cmd analysis/iupred3.py`.
+| metric | tool | required | if unavailable |
+|---|---|---|---|
+| Disorder (long-disorder fraction) | IUPred3, via `analysis/iupred3.py` | `IUPRED3_DIR` env var (see [DEPENDENCIES.md](DEPENDENCIES.md)) | disorder columns are filled with `NaN`, run continues |
+| Structure confidence (pLDDT, pTM, PAE) | ESMFold (`facebook/esmfold_v1`, via `transformers`) | GPU + ~2.5 GB model download on first use | pass `--structure_backend none`; structure columns are `NaN` |
+| Diversity (nearest-neighbour identity, clustering) | MMseqs2 | `mmseqs` on `PATH` | **hard requirement** — the script raises if it isn't found |
+| Digestibility (cleavage simulation) | pure Python | none | always runs |
 
-### Digestibility & Diversity
-- **Status**: Fully functional (pure Python)
-- **Function**: Protease cleavage simulation + MMseqs clustering
-- **Dependencies**: Already in ProtRLenv
+`analysis/iupred3.py` is a thin wrapper that calls IUPred3's own CLI under `IUPRED3_DIR`; it
+contains none of IUPred3's code (see [DEPENDENCIES.md](DEPENDENCIES.md) — redistribution
+isn't permitted, so nothing is bundled here).
 
----
+## Running it
 
-## Quick Start: Run on Existing Experiment
+The script expects a finished Stage-2 run directory at `experiments/<run_id>/` (the layout
+`stage2_rl/run_rl.sh` produces: `fasta/`, `metrics/`), and is invoked from the directory that
+contains `experiments/`.
 
-Use the single launcher script:
-`<experiment_root>/run_biological_eval.sh`
-
-### Basic (no structure/disorder, fast):
 ```bash
-sbatch <experiment_root>/run_biological_eval.sh \
-  --experiment_dir <experiment_root>/experiments/job_<id> \
-  --structure_backend none
+python analysis/biological_eval.py \
+  --repo_dir ../stage2_rl \
+  --run_id job_12345678 \
+  --target_freq_path examples/target_frequencies.example.json \
+  --max_iterations 100 \
+  --structure_backend none            # fast: skip ESMFold
 ```
 
-Output: `experiments/job_<id>/biological_eval/`
+With structure confidence, on a GPU node:
 
-### With ESMFold structure (requires GPU time):
 ```bash
-sbatch <experiment_root>/run_biological_eval.sh \
-  --experiment_dir <experiment_root>/experiments/job_<id> \
+python analysis/biological_eval.py \
+  --repo_dir ../stage2_rl --run_id job_12345678 \
+  --target_freq_path your_target.json --max_iterations 100 \
   --structure_backend esmfold
 ```
 
-### With all tools:
-```bash
-sbatch <experiment_root>/run_biological_eval.sh \
-  --experiment_dir <experiment_root>/experiments/job_<id> \
-  --structure_backend esmfold \
-  --iupred3_cmd analysis/iupred3.py
+`--repo_dir` must point at `stage2_rl/` — it's only used to locate `seq_gen.py` and
+`log_metrics.py` for the optional base-model comparison arm (`--base_model_dir`); it's
+required even when you don't pass `--base_model_dir`.
+
+Include the un-fine-tuned base model as a comparison arm with `--base_model_dir`.
+
+Useful flags:
+
+- `--checkpoint_fractions` (default `0,0.5,0.75,1.0`) — which points along training to sample.
+- `--sample_size` (default 200) — sequences per checkpoint; lower it if you're memory- or time-constrained.
+- `--proteases` (default `trypsin,chymotrypsin,pepsin`) and `--long_fragment_len` control the digestibility simulation.
+- `--identity_backend` is forced to `mmseqs` regardless of what's passed — the `simple` backend exists in `identity_utils.py` but isn't wired up for this script's diversity summary.
+
+## Output
+
+Written to `experiments/<run_id>/biological_eval/`:
+
+```
+sequence_level_metrics.{csv,json}   per-sequence: disorder, structure, digestibility, checkpoint
+checkpoint_summary.{csv,json}       aggregated per checkpoint
+eval_config_snapshot.json           the args this run used
+plots/                              disorder/pLDDT/digestibility vs. checkpoint and vs. perplexity
 ```
 
-### Include base ProtGPT2 for comparison:
-```bash
-sbatch <experiment_root>/run_biological_eval.sh \
-  --experiment_dir <experiment_root>/experiments/job_<id> \
-  --base_model_dir <base_model_dir>
-```
+## What this does and doesn't tell you
 
----
-
-## Output Folder Structure
-
-After running, you'll find:
-```
-experiments/job_<id>/biological_eval/
-├── checkpoint_summary.csv          # Aggregated metrics per checkpoint
-├── checkpoint_summary.json
-├── sequence_level_metrics.csv      # Per-sequence details
-├── sequence_level_metrics.json
-├── eval_config_snapshot.json       # Config used for this run
-└── plots/
-    ├── plddt_by_checkpoint.png     (if structure enabled)
-    ├── disorder_by_checkpoint.png  (if IUPred3 enabled)
-  ├── disorder_vs_perplexity.png  (if IUPred3 enabled)
-    ├── cleavage_density_by_checkpoint.png
-    ├── fragment_length_distribution_by_checkpoint.png
-    ├── perplexity_vs_plddt.png     (if structure enabled)
-    └── perplexity_vs_digestibility.png
-```
-
----
-
-## Troubleshooting
-
-### ESMFold hang/timeout
-- ESMFold first-run downloads ~2.5 GB model. Run on compute node (sbatch) with GPU:
-  ```bash
-  sbatch <experiment_root>/run_biological_eval.sh \
-    --experiment_dir <path> --structure_backend esmfold
-  ```
-
-### IUPred3 not found
-- Verify wrapper exists and is executable: `analysis/iupred3.py`
-- Verify command: `analysis/iupred3.py --help`
-- Adjust `--iupred3_cmd` if needed
-
-### Out of memory
-- Reduce `--sample_size` (default 250 sequences per checkpoint)
-- Disable structure (`--structure_backend none`)
-- Run one checkpoint at a time by editing `--checkpoint_fractions`
-
----
-
-## Recommendations
-
-1. **For quick preview**: Use defaults (digestibility + diversity only), takes ~minutes
-2. **For full analysis**: Run with ESMFold on a GPU node, ~30-60 min depending on sample size
-3. **For production**: Pin tools and sample sizes in the SLURM pipeline config (already done in v3.sh)
-
+Disorder and structure-confidence predictors were trained on natural proteins and report low
+confidence on designed sequences by construction — a low pLDDT or high disorder score here is
+often the intended outcome of the composition/digestibility objective, not a failure. Treat
+these as descriptive context alongside the digestibility and diversity numbers, not as a pass/fail
+gate; `stage3_selection/sequence_liability_gate.py` is where gating actually happens, and it
+deliberately excludes these two learned predictors for the same reason.
