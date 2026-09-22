@@ -1,3 +1,12 @@
+"""Compare NetSolP and protein-sol solubility predictions across a Stage-2 run.
+
+Runs both solubility predictors on the run's generated sequences, correlates them
+per iteration (Pearson + Spearman), and plots the agreement. This is the analysis
+behind the "agreement between the two independent solubility predictors" criterion
+that stage3_selection/sequence_liability_gate.py's --proteinsol flag consumes.
+
+See docs/DEPENDENCIES.md for how to obtain protein-sol and NetSolP.
+"""
 import argparse
 import glob
 import json
@@ -215,7 +224,10 @@ def main():
         help="Threads for NetSolP prediction (0 uses NetSolP default).",
     )
     parser.add_argument("--base_dir", default="experiments", help="Base experiments directory")
-    parser.add_argument("--include_groups", default="baseline,div_boost", help="Comma-separated groups to include")
+    parser.add_argument("--include_groups", default="baseline,div_boost",
+                        help="Comma-separated iteration-file suffix groups to include (e.g. 'baseline' for "
+                             "unsuffixed iterations, 'div_boost' for a diversity-pulse round run with "
+                             "--suffix _div_boost, as in examples/production_driver.sh's pulse_suffix)")
     parser.add_argument("--top_n", type=int, default=50, help="Top-N per iteration for optional focused view")
     parser.add_argument("--batch_size", type=int, default=400, help="Sequences per Protein-Sol invocation")
     parser.add_argument("--max_sequences", type=int, default=0, help="Optional cap for quick tests (0 means all)")

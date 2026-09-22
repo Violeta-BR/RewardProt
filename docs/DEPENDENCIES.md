@@ -11,8 +11,8 @@ Each is located at runtime, never by a compiled-in path.
 |---|---|---|---|
 | **MMseqs2** | redundancy filtering during RL; clustering in selection | `shutil.which("mmseqs")` on `PATH` | falls back to the `simple` identity backend, which is slower and less accurate |
 | **IUPred3** | disorder in the characterisation panel | `IUPRED3_DIR` env var (`analysis/iupred3.py` wrapper), or `--iupred-py` | disorder columns are omitted |
-| **NetSolP-1.0** | solubility / usability prediction | `--netsolp-repo` and `--netsolp-models` arguments | solubility prediction skipped |
-| **protein-sol** | second, independent solubility estimate | `--tool_dir` argument | the two-predictor agreement check is unavailable |
+| **NetSolP-1.0** | solubility / usability prediction | `stage3_selection/trust_stack.py --netsolp-csv` (a CSV you produced by running NetSolP yourself), or `analysis/compare_protein_sol.py --netsolp_repo_dir` (runs it directly) | solubility prediction skipped |
+| **protein-sol** | second, independent solubility estimate | `analysis/compare_protein_sol.py --tool_dir` | the two-predictor agreement check is unavailable |
 
 ## Getting them
 
@@ -35,11 +35,14 @@ explanatory message if `IUPRED3_DIR` is unset.
 
 **NetSolP-1.0** — from DTU, <https://services.healthtech.dtu.dk/services/NetSolP-1.0/>.
 Check its licence for your use; the model weights are a separate download from the
-code.
+code. `trust_stack.py` expects you to have already run it and points `--netsolp-csv`
+at the output; `compare_protein_sol.py` can instead run it itself via
+`--netsolp_repo_dir` (pointing at the unpacked NetSolP-1.0 repo) or a custom
+`--netsolp_command` shell template.
 
 **protein-sol** — from the University of Manchester,
 <https://protein-sol.manchester.ac.uk/>. Distributed as an archive you unpack and
-point `--tool_dir` at.
+point `analysis/compare_protein_sol.py --tool_dir` at.
 
 ## Python packages
 
