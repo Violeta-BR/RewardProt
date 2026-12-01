@@ -138,7 +138,14 @@ output, not on stored metrics**, and require a meaningful sample before trusting
 
 ## Citation
 
-If you use this, please cite the underlying methods:
+If you use this, please cite the paper:
+
+- Basten-Romero, V., Muñoz-Tafalla, R., Díaz-Rovira, A. M., Miquel-Oliver, B.,
+  Filella-Merce, I. & Guallar, V. (2026). Two-Stage Fine-Tuning for Protein Sequence
+  Generation with Targeted Amino-Acid Composition. *Workshop on Generative and Agentic
+  AI for Biology (GenBio), ICML 2026*. arXiv:2606.27939.
+
+and, for the underlying methods:
 
 - Peters, J. & Schaal, S. (2007). Reinforcement learning by reward-weighted regression for
   operational space control. *ICML*, 745–750.
