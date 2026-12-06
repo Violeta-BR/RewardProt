@@ -49,7 +49,7 @@ r(s) = w_c · Comp(s) + w_l · Len(s) + w_d · Dig(s)
 ## Layout
 
 ```
-stage1_finetune/   domain-adaptive fine-tuning
+stage1_finetune/   domain-adaptive fine-tuning (ProtGPT2, ProGen2, ProtGPT3)
 stage2_rl/         reward-weighted RL: training loop, reward, generation, metrics
 stage3_selection/  pool selection, characterisation panel, liability gate
 analysis/          disorder, solubility and biological evaluation of a finished pool

@@ -6,6 +6,10 @@ numpy>=1.24
 scipy>=1.10
 matplotlib>=3.7
 
+# Optional, only for LoRA fine-tuning (train_progen2.py --use_lora, train_protgpt3.py,
+# merge_lora.py). Validated with peft 0.17.1.
+# peft>=0.10
+
 # Optional, only for the characterisation stage:
 # fair-esm      # ESM-2 embeddings and ESMFold pLDDT
 # biopython     # FASTA handling in some analysis scripts

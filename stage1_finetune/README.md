@@ -2,9 +2,12 @@
 
 Fine-tune and evaluate a protein language model entirely offline on HPC clusters.
 This is the first stage of the RewardProt pipeline; see the top-level README for how
-it feeds Stage 2. Two self-contained scripts:
+it feeds Stage 2. Self-contained scripts:
 
 - `train_protgpt2.py` – handles dataset loading, optional sequence filtering, curriculum tokens, automatic batch-size tuning, and Hugging Face Trainer bookkeeping.
+- `train_progen2.py` – the ProGen2 port, with optional LoRA (`--use_lora`). See [Other model families](#other-model-families-progen2-protgpt3).
+- `train_protgpt3.py` – LoRA fine-tuning for ProtGPT3-10B. See [Other model families](#other-model-families-progen2-protgpt3).
+- `merge_lora.py` – merges a LoRA adapter checkpoint into its base model.
 - `evaluate_generation.py` – benchmarks any checkpoint via perplexity, compositional statistics, amino-acid distributions, and fresh sequence generation (optionally comparing against a baseline model).
 
 The default workflow is orchestrated by `run_finetune.sh`, a SLURM-ready job that runs training first and then the full evaluation suite on the resulting checkpoint.
@@ -119,6 +122,58 @@ Override defaults inline, e.g.:
 ```bash
 FASTA=/path/to/new.fasta OUTDIR=/scratch/outputs MODEL=/models/protGPT2 sbatch run_finetune.sh
 ```
+
+## Other model families (ProGen2, ProtGPT3)
+
+`train_progen2.py` and `train_protgpt3.py` follow the same interface and output layout
+as `train_protgpt2.py` (`outputs/<run_id>/{checkpoints,metrics,plots}`, a guaranteed
+`checkpoints/final`), with these differences:
+
+| | ProGen2 (`train_progen2.py`) | ProtGPT3-10B (`train_protgpt3.py`) |
+|---|---|---|
+| Training format | `<bos>1SEQUENCE<eos>`; the `1` is the N→C direction token, which base ProGen2 needs to generate | `<BOS>1SEQUENCE<EOS>`, same direction token |
+| Fine-tuning | full by default; LoRA with `--use_lora` | LoRA only (full fine-tuning of 10B does not fit one H100) |
+| Precision | bf16 when supported (but see the known issue below) | bf16 weights from load time |
+| Early stopping | `ManualEarlyStopping` callback, since PEFT breaks the Trainer's best-metric tracking | Trainer `EarlyStoppingCallback` |
+| Final model | LoRA adapters merged into the base model before saving | LoRA adapters always merged before saving |
+
+Both load the model with `trust_remote_code=True`, need `peft` for LoRA, and require
+`--model_name` pointing at a local copy of the base weights (offline mode is the default).
+
+```bash
+python train_progen2.py --fasta_path data/train.fasta --output_dir outputs \
+    --model_name /path/to/progen2_hf --use_lora --epochs 40 --lr 2e-4 \
+    --batch_size 2 --grad_accum 16 --early_stopping_patience 7 --early_stopping_min_delta 0.001
+
+python train_protgpt3.py --fasta_path data/train.fasta --output_dir outputs \
+    --model_name /path/to/protgpt3-10B --epochs 3 --lr 2e-4 --batch_size 2 --grad_accum 16
+```
+
+To merge an intermediate checkpoint instead of the last one, for example the epoch with
+the lowest eval loss:
+
+```bash
+python merge_lora.py --base_model /path/to/progen2_hf \
+    --adapter outputs/<run_id>/checkpoints/checkpoint-<step> \
+    --output  outputs/<run_id>/checkpoints/final_best
+```
+
+### Known issue: `train_progen2.py` on transformers ≥ 4.46
+
+The script passes `evaluation_strategy=` to `TrainingArguments`, which transformers
+4.46 and later reject. The resulting `TypeError` is caught and a minimal fallback is
+used instead: **fp32, linear learning-rate decay with no warmup, a checkpoint every
+logging interval with no limit, and no restore of the best checkpoint**. Per-epoch
+evaluation and early stopping still work, so `checkpoints/final` is the **last** epoch,
+up to `--early_stopping_patience` epochs past the best one.
+
+Our ProGen2 fine-tune was trained this way (transformers 4.57.1), so the script is
+published unchanged to keep that run reproducible. If you are not reproducing it,
+merge the best checkpoint with `merge_lora.py` as shown above, or change
+`evaluation_strategy` to `eval_strategy` to get the intended configuration.
+
+Both scripts only write `checkpoints/final` from the main process, so they are safe
+under multi-GPU DDP launches. Our runs used a single GPU.
 
 ## Tips & Troubleshooting
 
